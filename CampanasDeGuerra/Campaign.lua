@@ -6,7 +6,7 @@
 -- Frentes:   caminos de puntos entre dos capitales. Solo puedes atacar un punto
 --            conectado a otro de tu facción. Tomar la capital rival gana el frente.
 -- Recursos:  monedas de guerra (minas, bajas) para Atacar / Reforzar; madera
---            (aserraderos) para donar a la dominación semanal de tu facción.
+--            (aserraderos) para donar a la dominación mensual de tu facción.
 -- Sincronía: canal oculto + hermandad + grupo/banda. Sin servidor.
 -- ============================================================================
 CdG = CdG or {}
@@ -56,20 +56,40 @@ local function Notice(msg, code)
     RaidNotice_AddMessage(RaidWarningFrame, msg, { r = c[1], g = c[2], b = c[3] })
 end
 local function Clean(s) return (tostring(s or ""):gsub("[%^:|]", "")) end
+CdG.Clean = Clean
+-- (6.1) texto de una recompensa: racha de bajas o precio puesto con el Arsenal
+function CdG.BountyText(b)
+    if b.paid then return "Precio por su cabeza (lo puso " .. b.paid .. ")" end
+    return "Recompensa: " .. (b.s or 0) .. " bajas seguidas"
+end
 
--- semana de campaña: empieza el miércoles a las 04:00
-local WEEK_OFFSET = 6 * 86400 + 4 * 3600
-function CdG.WeekId(t) return math.floor(((t or now()) - WEEK_OFFSET) / 604800) end
-function CdG.WeekStart(w) return (w or CdG.WeekId()) * 604800 + WEEK_OFFSET end
+-- (6.0) temporada de campaña MENSUAL: empieza el día 1 de cada mes a las 04:00 (hora local).
+-- Se conservan los nombres WeekId/WeekStart para no romper el resto del addon; el id es año*12 + mes.
+function CdG.WeekId(t)
+    local d = date("*t", (t or now()) - 4 * 3600)
+    return d.year * 12 + d.month - 1
+end
+function CdG.WeekStart(m)
+    m = m or CdG.WeekId()
+    return time({ year = math.floor(m / 12), month = m % 12 + 1, day = 1, hour = 4, min = 0, sec = 0 })
+end
+-- las temporadas antiguas (semanales) tenían ids pequeños
+function CdG.IsMonthId(id) return (id or 0) > 20000 end
 
 -- ---------------------------------------------------------------------------
 -- Base de datos
 -- ---------------------------------------------------------------------------
 local DEFAULTS = {
     enabled = true, sync = true, markers = true, minimap = true, hud = true, alerts = true, sound = true,
-    chat = true, nemesis = true, guildalerts = true, panelonmap = true, mapmode = "full",
+    chat = true, nemesis = true, guildalerts = true, panelonmap = false, mapmode = "full",
     speed = 1, needpvp = true, needfoot = true, scale = 1, mapscale = 0.85, mapalpha = 0.8, dockbars = true,
-    tooltip = true, links = true, labels = true, continent = true,
+    tooltip = true, links = true, labels = true, continent = true, eventalerts = true, eventhud = true, eventpins = true, mailalerts = true,
+    rotation = true, rotalerts = true, guidelogin = true,   -- (6.1)
+    -- (7.0) bandera y círculo en el mundo
+    minizone = true, minisize = 1, flag = true, flagall = false, ground = true, flagsize = 1, flagrange = 400, campitch = 18, camheight = 2,
+    -- (7.0) mapas (wm = mapa de Blizzard, wt = Mesa de Guerra)
+    wm = true, wmscale = 1, wmalpha = 1, wmnoblack = true, wmmove = true, coords = true, coorddec = 1, groupicons = true, groupsize = 16, allies = true, pvptracker = true, pvpkey = true, pvpbutton = true, dui = true, forever = true, frontstatus = true, tales = true,
+    nofog = true, fogtint = false, wtscale = 1, wtalpha = 1, poiscale = 1, arrowsize = 1,
 }
 local CHAR_DEFAULTS = { coins = 0, wood = 0, glory = 0, rank = 1, kills = 0, captures = 0, defends = 0,
     keeps = 0, outposts = 0, streak = 0, best = 0, deaths = 0 }
@@ -83,6 +103,9 @@ local function InitDB()
     CampanasDB.campaign = CampanasDB.campaign or {}
     db = CampanasDB.campaign
     for k, v in pairs(DEFAULTS) do if db[k] == nil then db[k] = v end end
+    -- (7.1) la tecla M abre solo el mapa: el panel de campaña ya no se pega a él (una vez; se puede volver a encender)
+    if not db.mapPanelOff71 then db.mapPanelOff71 = true; db.panelonmap = false end
+    if type(db.fogcolor) ~= "table" then db.fogcolor = { r = 0.75, g = 0.8, b = 1, a = 1 } end
     if type(db.st) ~= "table" then db.st = {} end
     db.mines = db.mines or {}
     db.don = db.don or { A = 0, H = 0, seen = {} }
@@ -112,7 +135,8 @@ function CdG.GetOwner(id)
     local s = db and db.st[id]
     if s and s.o then return s.o, s.t, s.p, s.g end
     local n = CdG.NODES[id]
-    if n and n.kind == "capital" then return n.home end
+    -- (7.1) capitales y asentamientos reales: empiezan en manos de su bando
+    if n and n.home then return n.home end
     return nil
 end
 local GetOwner = CdG.GetOwner
@@ -127,6 +151,8 @@ function CdG.CanAttack(n, fk)
     if not WAR[n.kind] then return false end
     if GetOwner(n.id) == fk then return false end
     if n.kind == "keep" or n.kind == "outpost" then return true end
+    -- (6.1) rotación: los puntos y capitales de un frente solo se capturan en guerra o contraofensiva
+    if n.front and CdG.FrontOpen and not CdG.FrontOpen(n.front) then return false end
     if n.kind == "capital" and n.home == fk then return true end -- recuperar tu propia capital
     for _, l in ipairs(n.links) do if GetOwner(l.id) == fk then return true end end
     return false
@@ -136,7 +162,9 @@ end
 function CdG.CaptureTime(n, fk, mine)
     local t = n.time * (db.speed or 1)
     if n.front and n.kind == "point" and n.front.outpost and GetOwner(n.front.outpost.id) == CdG.Enemy(fk) then t = t + 30 end
+    if CdG.CaptureMult then t = t * CdG.CaptureMult(n, fk) end
     t = t + CdG.Reinforcements(n.id) * 60
+    if CdG.CaptureExtra then t = t + CdG.CaptureExtra(n, fk) end   -- (6.1) trampas
     if mine and char.attack then t = t - 60 end
     return math.max(15, t)
 end
@@ -220,7 +248,7 @@ function CdG.Nemesis()
 end
 
 function WeeklyReset()
-    -- campeones de la semana que termina al Salón de la Fama
+    -- campeones del mes que termina al Salón de la Fama
     local b = db.board
     if b and b.players and next(b.players) then
         local fame = { week = b.week }
@@ -238,6 +266,7 @@ function WeeklyReset()
     db.board = NewBoard()
     db.week = CdG.WeekId()
     for k in pairs(progress) do progress[k] = nil end
+    if CdG.EventSeasonReset then CdG.EventSeasonReset() end
 end
 
 local function AddGlory(v)
@@ -249,6 +278,8 @@ local function AddGlory(v)
         Print("Has ascendido a |cffffcc55" .. name .. "|r.")
     end
 end
+
+CdG.AddGlory = AddGlory
 
 -- ---------------------------------------------------------------------------
 -- Actividad reciente
@@ -377,12 +408,14 @@ local function ApplyCapture(id, o, t, who, g, live)
     local n = CdG.NODES[id]
     if not n or (o ~= "A" and o ~= "H") then return end
     t = tonumber(t) or 0
+    if t > now() + 300 then return end        -- reloj adelantado: bloquearía el punto hasta esa hora
     local cur = db.st[id]
     if cur and (cur.t or 0) >= t then return end
     local prev = GetOwner(id)
     if who == "" then who = nil end
     if g == "" then g = nil end
     db.st[id] = { o = o, t = t, p = who, g = g, rf = 0 }
+    if CdG.RotationDirty then CdG.RotationDirty() end   -- (6.1) puede cambiar el estado del frente
     remoteCaps[id] = nil
     progress[id] = nil
     if n.kind == "keep" or n.kind == "outpost" then CreditGuildObjective(n, o, g, id .. "@" .. t) end
@@ -420,6 +453,7 @@ local function SendStateReply()
     end
     if buf ~= "S" then Send(buf) end
     Send(format("T^%d^%d^%d^%d", db.don.A or 0, db.don.H or 0, db.lastcall.A or 0, db.lastcall.H or 0))
+    if CdG.EventStateReply then CdG.EventStateReply(Send) end
     Send(MyEntryPayload())
     local list = {}
     for name, e in pairs(db.board.players) do if name ~= myName and e.cl and e.cl ~= "" then table.insert(list, { name = name, e = e }) end end
@@ -427,8 +461,7 @@ local function SendStateReply()
     for i = 1, math.min(12, #list) do Send(EntryPayload(list[i].name, list[i].e)) end
 end
 
-local function HandlePayload(payload, sender)
-    if not sender or sender == myName then return end
+local function ReadPayload(payload, sender)
     peers[sender] = now()
     local p = { strsplit("^", payload) }
     local kind = p[1]
@@ -457,13 +490,14 @@ local function HandlePayload(payload, sender)
     elseif kind == "P" then -- presencia / captura en curso: id, facción, progreso, total
         local id, f = p[2], p[3]
         local n = CdG.NODES[id or ""]
-        if not n then return end
+        if not n or (f ~= "A" and f ~= "H") then return end
         presence[id] = presence[id] or {}
         presence[id][sender] = { f = f, t = GetTime() }
         local prog, total = tonumber(p[4]) or 0, tonumber(p[5]) or 0
         if total > 0 then
             remoteCaps[id] = { f = f, prog = prog, total = total, who = sender, t = now() }
             AddEvent(n.front and n.front.key or id, "att", f)
+            if CdG.OnRemoteCapture then CdG.OnRemoteCapture(id, f, sender) end   -- (6.1) trampas
             if f ~= myFK and GetOwner(id) == myFK and db.alerts and (not lastDefend["w" .. id] or GetTime() - lastDefend["w" .. id] > 120) then
                 lastDefend["w" .. id] = GetTime()
                 Notice(format("¡%s está siendo atacado!", n.name), f)
@@ -473,7 +507,8 @@ local function HandlePayload(payload, sender)
     elseif kind == "K" then -- baja: frente, facción del asesino, asesino, víctima
         AddEvent(p[2], "kill", p[3]); Changed()
     elseif kind == "G" then -- general: frente, facción, nombre, x, y, estado
-        local key = (p[2] or "") .. ":" .. (p[3] or "")
+        if not p[4] or not CdG.FRONT_BY_KEY[p[2] or ""] or (p[3] ~= "A" and p[3] ~= "H") then return end
+        local key = p[2] .. ":" .. p[3]
         local g = CdG.generals[key]
         if p[7] == "on" then
             if (not g or g.name ~= p[4]) and p[3] == myFK and db.chat then
@@ -501,6 +536,7 @@ local function HandlePayload(payload, sender)
         Changed()
     elseif kind == "B" then -- recompensa: nombre, facción, racha, frente, x, y  (racha 0 = fin)
         local s = tonumber(p[4]) or 0
+        if not p[2] or p[2] == "" then return end
         if s <= 0 then CdG.bounties[p[2]] = nil
         else
             local was = CdG.bounties[p[2]]
@@ -519,13 +555,28 @@ local function HandlePayload(payload, sender)
             Changed()
         end
     elseif kind == "E" then -- refuerzo: id, nombre
-        local s = db.st[p[2] or ""]
+        local n = CdG.NODES[p[2] or ""]
+        if not n or not WAR[n.kind] then return end
+        local s = db.st[n.id]
+        if not s and n.kind == "capital" then s = { o = n.home, t = 0 }; db.st[n.id] = s end   -- capital que nunca cambió de manos
         if s then s.rf = math.min(3, (s.rf or 0) + 1) end
         Changed()
     elseif kind == "M" then -- reservas de mina: id, valor, momento
         local m, t = db.mines[p[2] or ""], tonumber(p[4]) or 0
         if CdG.NODES[p[2] or ""] and (not m or (m.t or 0) < t) then db.mines[p[2]] = { v = tonumber(p[3]) or 100, t = t } end
+    elseif CdG.PayloadHandlers and CdG.PayloadHandlers[kind] then -- (7.1) módulos nuevos (Z: aliados)
+        CdG.PayloadHandlers[kind](p, sender)
+    elseif CdG.HandleActionPayload and CdG.HandleActionPayload(kind, p, sender) then -- (6.1) arsenal: F H O J Q U N
+    elseif CdG.HandleEventPayload then -- (6.0) eventos: V, Y, X
+        CdG.HandleEventPayload(kind, p, sender)
     end
+end
+
+-- un mensaje cortado o de otra versión no debe dar errores en pantalla
+local function HandlePayload(payload, sender)
+    if not sender or sender == "" or sender == myName or type(payload) ~= "string" then return end
+    local ok, err = pcall(ReadPayload, payload, sender)
+    if not ok then CdG.lastPayloadError = sender .. ": " .. tostring(err) end
 end
 
 ChatFrame_AddMessageEventFilter("CHAT_MSG_CHANNEL", function(_, _, msg)
@@ -570,7 +621,7 @@ local function SeeEnemy(name)
         local nem = CdG.Nemesis()
         if nem[name] and (not nemesisSeen[name] or GetTime() - nemesisSeen[name] > 600) then
             nemesisSeen[name] = GetTime()
-            Print(format("|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_8:0|t |cffff3333Némesis cerca:|r %s (n.º %d de la semana en bajas).", name, nem[name]))
+            Print(format("|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_8:0|t |cffff3333Némesis cerca:|r %s (n.º %d del mes en bajas).", name, nem[name]))
             if db.sound then PlaySound("RaidWarning") end
         end
     end
@@ -600,7 +651,9 @@ local function UpdateCurrentMap()
     else
         SetMapToCurrentZone()
         curMap = GetMapInfo()
-        if GetCurrentMapDungeonLevel and GetCurrentMapDungeonLevel() > 0 then curMap = nil end
+        -- mapas por pisos: solo vale el piso 1 de Dalaran (la ciudad), para sus minieventos
+        local level = GetCurrentMapDungeonLevel and GetCurrentMapDungeonLevel() or 0
+        if level > 0 and not (curMap == "Dalaran" and level == 1) then curMap = nil end
         curFront = curMap and CdG.FRONT_BY_MAP[curMap]
     end
     CdG.curMap, CdG.current = curMap, curFront
@@ -691,7 +744,9 @@ local function Captured(n)
     Send(format("C^%s^%s^%d^%s^%s", n.id, myFK, t, myName, g), true)
     AddEvent(n.front and n.front.key or n.id, "cap", myFK)
     Log("Has capturado " .. n.name)
+    if CdG.GloryMult then glory = math.floor(glory * CdG.GloryMult(n)) end
     AddGlory(glory)
+    if CdG.EventOnCapture then CdG.EventOnCapture(n) end
     SendMyEntry(true)
     Notice("¡" .. n.name .. " capturado!", myFK)
     if db.sound then PlaySound(myFaction == "Horde" and "PVPFlagCapturedHorde" or "PVPFlagCaptured") end
@@ -742,7 +797,7 @@ local function Tick()
             S.status = format("Extrayendo… próxima moneda en %d s", math.max(0, 20 - mineAcc))
             if mineAcc >= 20 then
                 mineAcc = 0
-                char.coins = math.min(MAX_COINS, char.coins + 1)
+                char.coins = math.min(MAX_COINS, char.coins + (CdG.CoinMult and CdG.CoinMult() or 1))
                 m.v, m.t = m.v - 1, now()
                 Send(format("M^%s^%d^%d", n.id, m.v, m.t))
             end
@@ -755,7 +810,7 @@ local function Tick()
         else
             woodAcc = woodAcc + TICK
             S.status = format("Talando… %d / %d", char.wood, MAX_WOOD)
-            if woodAcc >= 10 then woodAcc = 0; char.wood = math.min(MAX_WOOD, char.wood + 10) end
+            if woodAcc >= 10 then woodAcc = 0; char.wood = math.min(MAX_WOOD, char.wood + 10 * (CdG.WoodMult and CdG.WoodMult() or 1)) end
         end
         return
     end
@@ -785,7 +840,7 @@ local function Tick()
         return
     end
     if not CdG.CanAttack(n, myFK) then
-        S.mode, S.status = "locked", "Bloqueado: conquista antes un punto conectado"
+        S.mode, S.status = "locked", (CdG.FrontClosedReason and CdG.FrontClosedReason(n)) or "Bloqueado: conquista antes un punto conectado"
         return
     end
     if (n.kind == "keep" or n.kind == "outpost") and not IsInGuild() then
@@ -867,7 +922,7 @@ function CdG.DonateWood()
     db.don[myFK] = (db.don[myFK] or 0) + 1
     Send(format("D^%s^%s^%s", myFK, id, myName), true)
     AddGlory(30)
-    Print("Has donado 500 de madera: +1% de dominación semanal para tu facción.")
+    Print("Has donado 500 de madera: +1% de dominación mensual para tu facción.")
     Changed()
 end
 
@@ -921,7 +976,9 @@ local function CreditKill(victim)
     local _, itype = IsInInstance()
     if itype and itype ~= "none" then return end
     local credit, coins = 1, 1
-    if curFront and CdG.Featured() == curFront then credit, coins = 2, 2 end
+    if curFront and CdG.FrontBonus and CdG.FrontBonus(curFront) == "kills" then credit, coins = 2, 2 end
+    if CdG.EventOnKill then CdG.EventOnKill(victim) end
+    if CdG.ActionOnKill then CdG.ActionOnKill(victim) end   -- (6.1) duelos de campeones
     local b = CdG.bounties[victim]
     if b and b.f ~= myFK then
         credit, coins = credit + 2, coins + 5
@@ -971,8 +1028,8 @@ GameTooltip:HookScript("OnTooltipSetUnit", function(tt)
         if e and (e.rk or 1) >= 11 and CdG.RANKS[e.rk] then tt:AddLine("Campañas: " .. CdG.RANKS[e.rk][2], 1, 0.82, 0.3) end
         if UnitIsEnemy("player", unit) then
             local nem = CdG.Nemesis()
-            if nem[name] then tt:AddLine(format("|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_8:0|t Némesis de la semana (n.º %d)", nem[name]), 1, 0.2, 0.2) end
-            if CdG.bounties[name] then tt:AddLine("Recompensa: " .. CdG.bounties[name].s .. " bajas seguidas", 1, 0.5, 0.1) end
+            if nem[name] then tt:AddLine(format("|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_8:0|t Némesis del mes (n.º %d)", nem[name]), 1, 0.2, 0.2) end
+            if CdG.bounties[name] then tt:AddLine(CdG.BountyText(CdG.bounties[name]), 1, 0.5, 0.1) end
         end
     end
     tt:Show()
@@ -1062,13 +1119,14 @@ Engine:SetScript("OnUpdate", function(self, e)
     acc = acc + e
     if acc >= TICK then
         acc = 0
-        if db.enabled then Tick() end
+        if db.enabled then Tick()
+        else local S = Engine.state; S.mode, S.node, S.status, S.pct, S.prog, S.total = nil, nil, "", 0, 0, 0 end
         Changed()
     end
     slow = slow + e
     if slow >= 15 then
         slow = 0
-        if db.week ~= CdG.WeekId() then WeeklyReset(); Print("¡Empieza una nueva campaña semanal!") end
+        if db.week ~= CdG.WeekId() then WeeklyReset(); Print("¡Empieza una nueva campaña mensual: " .. CdG.MonthName() .. "!") end
         if self.entryPending then self.entryPending = nil; SendMyEntry(true) end
         for k, g in pairs(CdG.generals) do if now() - g.t > 60 then CdG.generals[k] = nil end end
         for k, b in pairs(CdG.bounties) do if now() - b.t > 900 then CdG.bounties[k] = nil end end

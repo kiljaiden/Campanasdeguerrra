@@ -1,11 +1,12 @@
 ## Interface: 30300
 ## Title: |cffdc3337Campañas de Guerra|r
-## Notes: Campañas del mundo abierto en todas las zonas de la 3.3.5 (frentes, fortalezas, minas, clasificación) y temporizadores de campos de batalla. /campanas
-## Notes-esES: Campañas del mundo abierto en todas las zonas de la 3.3.5 (frentes, fortalezas, minas, clasificación) y temporizadores de campos de batalla. /campanas
-## Notes-esMX: Campañas del mundo abierto en todas las zonas de la 3.3.5 (frentes, fortalezas, minas, clasificación) y temporizadores de campos de batalla. /campanas
-## Author: Don Arequipa - Líder de Comunidad Wargames · Capping de TotalPackage
+## Notes: Campañas JcJ del mundo abierto en la 3.3.5 con el Cuartel de Guerra: rotación de frentes, mapa de campaña, operaciones, arsenal, campos y arenas, clasificación y temporizadores de campos de batalla. /campanas
+## Notes-esES: Campañas JcJ del mundo abierto en la 3.3.5 con el Cuartel de Guerra: rotación de frentes, mapa de campaña, operaciones, arsenal, campos y arenas, clasificación y temporizadores de campos de batalla. /campanas
+## Notes-esMX: Campañas JcJ del mundo abierto en la 3.3.5 con el Cuartel de Guerra: rotación de frentes, mapa de campaña, operaciones, arsenal, campos y arenas, clasificación y temporizadores de campos de batalla. /campanas
+## Author: Creado por Don Arequipa - Líder de la Comunidad Wargames
 ## X-Dedicatoria: Hecho por Don Arequipa - Líder de Comunidad Wargames
-## Version: 5.0.0
+## Version: 8.3.0
+## X-License: Todos los derechos reservados (ver LICENCIA.txt)
 ## SavedVariables: CampanasDB
 ## SavedVariablesPerCharacter: CampanasCharDB
 ## X-Category: Battlegrounds/PvP
@@ -13,24 +14,66 @@
 
 embeds.xml
 
-locals\localization.lua
-locals\localization-deDE.lua
-locals\localization-frFR.lua
-locals\localization-koKR.lua
-locals\localization-ruRU.lua
-locals\localization-zhCN.lua
-locals\localization-zhTW.lua
-locals\localization-esES.lua
+# aspecto y piezas de la interfaz
+UI\Theme.lua
+UI\Kit.lua
 
-Theme.lua
+# datos
 Data.lua
 FrontsGen.lua
+OverlaysGen.lua
+EventsGen.lua
+EventsData.lua
+SpotsGen.lua
 Index.lua
-core.lua
-battlegrounds.lua
+Rotation.lua
+
+# lógica
 Campaign.lua
-Panel.lua
-Leaderboard.lua
+Events.lua
+Actions.lua
+Courier.lua
+Minieventos\Nucleo.lua
+Minieventos\Relato.lua
+Minieventos\Misterio.lua
+Minieventos\Hora.lua
+Minieventos\Campo.lua
+Minieventos\Libres.lua
+
+# campos de batalla
+Campos\Frases.lua
+Campos\Barras.lua
+Campos\Campos.lua
+Campos\Portadores.lua
+Campos\Extras.lua
+Campos\Tablero.lua
+Campos\Pantalla.lua
+
+# piezas en el mundo y en los mapas
+UI\ZoneImage.lua
 MapUI.lua
-Bars.lua
-Command.lua
+EventsUI.lua
+UI\PvPLogic.lua
+UI\Tracker.lua
+FrontStatus.lua
+MapTools.lua
+Allies.lua
+WorldMarker.lua
+UI\CourierHUD.lua
+UI\MiniHUD.lua
+
+# el Cuartel de Guerra
+UI\Shell.lua
+UI\GuideData.lua
+UI\Pages\War.lua
+UI\Pages\Map.lua
+UI\Pages\Fronts.lua
+UI\Pages\Ops.lua
+UI\Pages\Courier.lua
+UI\Pages\Mini.lua
+UI\Pages\Arsenal.lua
+UI\Pages\PvP.lua
+UI\Pages\Ranking.lua
+UI\Pages\Service.lua
+UI\Pages\Guide.lua
+UI\Pages\Settings.lua

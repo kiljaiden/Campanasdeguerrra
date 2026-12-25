@@ -85,7 +85,7 @@ Convierte el mundo abierto en una guerra constante entre la Alianza y la Horda. 
 
 ## Instalación
 
-1. Descarga el archivo cuando esté disponible y descomprímelo.
+1. Descarga el ZIP de la [última versión](https://github.com/kiljaiden/Campanasdeguerrra/releases/latest) y descomprímelo.
 2. Copia la carpeta en `World of Warcraft/Interface/AddOns`:
    - `CampanasDeGuerra`
 3. Reinicia el juego y activa el addon en la pantalla de personajes.
