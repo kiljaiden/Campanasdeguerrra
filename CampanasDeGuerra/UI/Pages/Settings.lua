@@ -123,6 +123,7 @@ BUILD.screen = function(c1, c2)
     c1:Header("Cuartel de Guerra")
     c1:Slider("Tamaño de la ventana", 0.5, 1.6, 0.05, function() return cdb().wtscale or 1 end, function(v) cdb().wtscale = v; UI.Place() end, "x%.2f")
     c1:Slider("Opacidad de la ventana", 0.3, 1, 0.05, function() return cdb().wtalpha or 1 end, function(v) cdb().wtalpha = v; UI.main:SetAlpha(v) end)
+    if CdG.Letra then c1:Button("Letra y barras de todo el addon", "Interface\\Icons\\INV_Inscription_Tradeskill01", function(b) CdG.Letra:Popup(b, nil, false, "Letra y barras") end) end
     c2:Header("Minimapa y pantalla")
     c2:Toggle("Objetivos en el minimapa", "minimap")
     c2:Toggle("Círculo de captura a tamaño real en el minimapa", "minizone", nil, "El círculo mide lo mismo que la zona de captura: si tu flecha está dentro, estás capturando.")

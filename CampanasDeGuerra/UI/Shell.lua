@@ -514,6 +514,16 @@ local function Slash(msg)
     end
 end
 
+-- letra, barras y escala de todo el addon (UI/Letra.lua): CampanasDB.letra. Se elige en Ajustes > Mapa y pantalla
+local LT = CdG.Letra
+if LT then
+    LT.hayBarras = true
+    LT:Init(function() CampanasDB = CampanasDB or {}; CampanasDB.letra = CampanasDB.letra or {}; return CampanasDB.letra end)
+    LT.escalaPropia = { leer = function() return CdG.db and CdG.db.wtscale or 1 end, poner = function(v) if CdG.db then CdG.db.wtscale = v; UI.Place() end end }
+    LT.onChange = function() if CdG.Bars then CdG.Bars:Restyle() end end
+    for _, n in ipairs({ "CdGCuartel", "CdGFrontStatus", "CdGEventHUD", "CdGCaptureHUD", "CdGMiniHUD", "CdGCourierHUD", "CdGCallouts", "CdGBoard", "CdGBarDock", "CdGMenu", "CdGRouteArrow", "CdGRelato" }) do LT:Add(n) end
+end
+
 local login = CreateFrame("Frame")
 login:RegisterEvent("PLAYER_LOGIN")
 login:SetScript("OnEvent", function()

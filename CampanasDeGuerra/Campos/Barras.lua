@@ -123,13 +123,15 @@ local function dress(b)
     b.fill:SetHeight(max(0.5, thick - 2 * gap)); b.spark:SetHeight(thick * 2.2)
     if db.reverse then place(b.fill, "RIGHT", b.back, "RIGHT", -gap); place(b.spark, "CENTER", b.fill, "LEFT") else place(b.fill, "LEFT", b.back, "LEFT", gap); place(b.spark, "CENTER", b.fill, "RIGHT") end
     -- textos
-    local font, lift, tw = LSM:Fetch("font", db.font), db.altstyle and h / 2 or 0, db.fontsize * 3.4
-    for _, s in ipairs({ b.name, b.time }) do s:SetFont(font, db.fontsize, db.fontflags or ""); s:SetTextColor(db.colors.font.r, db.colors.font.g, db.colors.font.b, db.colors.font.a); s:SetShadowOffset(1, -1); s:SetShadowColor(0, 0, 0) end
-    b.time:SetWidth(tw); b.name:SetHeight(db.fontsize + 4); b.name:SetWidth(max(10, w - iw - tw - 12))
+    local e = CdG.Letra and CdG.Letra.DB() or {}      -- lo elegido para todo el addon manda; si no, lo de las barras
+    local size = db.fontsize * (e.letra or 1)
+    local font, lift, tw = (e.font or "") ~= "" and e.font or LSM:Fetch("font", db.font), db.altstyle and h / 2 or 0, size * 3.4
+    for _, s in ipairs({ b.name, b.time }) do s:SetFont(font, size, db.fontflags or ""); s:SetTextColor(db.colors.font.r, db.colors.font.g, db.colors.font.b, db.colors.font.a); s:SetShadowOffset(1, -1); s:SetShadowColor(0, 0, 0) end
+    b.time:SetWidth(tw); b.name:SetHeight(size + 4); b.name:SetWidth(max(10, w - iw - tw - 12))
     if db.timepos == "->" then place(b.name, "LEFT", b.back, "LEFT", 4, lift); place(b.time, "RIGHT", b.back, "RIGHT", -4, lift)
     else place(b.time, "LEFT", b.back, "LEFT", 0, lift); place(b.name, "LEFT", b.back, "LEFT", tw + 6, lift) end
     -- colores
-    local tex, c, s = LSM:Fetch("statusbar", db.texture), db.colors[t.color] or db.colors.info1, db.colors.spark
+    local tex, c, s = (e.barra or "") ~= "" and e.barra or LSM:Fetch("statusbar", db.texture), db.colors[t.color] or db.colors.info1, db.colors.spark
     b.back:SetTexture(tex); b.fill:SetTexture(tex); b.fill:SetVertexColor(c.r, c.g, c.b, c.a or 1); b.back:SetVertexColor(c.r * 0.3, c.g * 0.3, c.b * 0.3, db.bgalpha); b.spark:SetVertexColor(s.r, s.g, s.b, (s.a or 1) * 0.8)
     if db.border then local e = CdG.C and CdG.C.border or { 0, 0, 0 }; b.edge:Show(); b.edge:SetBackdropBorderColor(e[1], e[2], e[3], 1) else b.edge:Hide() end
     -- icono: una textura o el número de un icono del mapa

@@ -11,6 +11,7 @@
 CdG = CdG or {}
 local CdG = CdG
 
+CdG.Letra = select(2, ...).Letra      -- letra, barras y escala comunes (UI/Letra.lua)
 local FLAT = "Interface\\Buttons\\WHITE8X8"
 local MEDIA = "Interface\\AddOns\\CampanasDeGuerra\\media\\"
 local S = MEDIA .. "skin\\"
@@ -565,6 +566,7 @@ function CdG.Progress(parent, h)
     f.fill:SetPoint("TOPLEFT", i, -i); f.fill:SetPoint("BOTTOMLEFT", i, i)
     f.fill2 = f:CreateTexture(nil, "ARTWORK"); f.fill2:SetTexture(FLAT)
     f.fill2:SetPoint("TOPRIGHT", -i, -i); f.fill2:SetPoint("BOTTOMRIGHT", -i, i); f.fill2:Hide()
+    if CdG.Letra then CdG.Letra:Barra(f.fill); CdG.Letra:Barra(f.fill2) end
     f.gloss = f:CreateTexture(nil, "OVERLAY")
     f.gloss:SetPoint("TOPLEFT", i, -i); f.gloss:SetPoint("TOPRIGHT", -i, -i); f.gloss:SetHeight(math.max(1, (h - 2) / 2))
     Gradient(f.gloss, "VERTICAL", 1, 1, 1, 0, 0.14)

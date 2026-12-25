@@ -6,10 +6,10 @@
 
 Convierte el mundo abierto en una guerra constante entre la Alianza y la Horda. Funciona entre jugadores, sin servidor.
 
-![versión](https://img.shields.io/badge/versión-8.3.0-blue) ![WoW](https://img.shields.io/badge/WoW-3.3.5a-orange) ![idioma](https://img.shields.io/badge/idioma-español-green)
+![versión](https://img.shields.io/badge/versión-8.3.1-blue) ![WoW](https://img.shields.io/badge/WoW-3.3.5a-orange) ![idioma](https://img.shields.io/badge/idioma-español-green)
 
 > [!NOTE]
-> Esta página describe la versión **8.3.0**. Los archivos de este repositorio son todavía de la **5.0.0**, que no tiene todas estas funciones. La nueva se subirá pronto.
+> Esta página describe la versión **8.3.1**. Los archivos de este repositorio son todavía de la **5.0.0**, que no tiene todas estas funciones. La nueva se subirá pronto.
 
 <p align="center">
   <img src="captura.png" alt="Campañas de Guerra en el juego" width="900">

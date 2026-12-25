@@ -5,7 +5,7 @@
 ## Notes-esMX: Campañas JcJ del mundo abierto en la 3.3.5 con el Cuartel de Guerra: rotación de frentes, mapa de campaña, operaciones, arsenal, campos y arenas, clasificación y temporizadores de campos de batalla. /campanas
 ## Author: Creado por Don Arequipa - Líder de la Comunidad Wargames
 ## X-Dedicatoria: Hecho por Don Arequipa - Líder de Comunidad Wargames
-## Version: 8.3.0
+## Version: 8.3.1
 ## X-License: Todos los derechos reservados (ver LICENCIA.txt)
 ## SavedVariables: CampanasDB
 ## SavedVariablesPerCharacter: CampanasCharDB
@@ -15,6 +15,7 @@
 embeds.xml
 
 # aspecto y piezas de la interfaz
+UI\Letra.lua
 UI\Theme.lua
 UI\Kit.lua
 

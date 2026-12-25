@@ -570,6 +570,7 @@ end
 -- ---------------------------------------------------------------------------
 local R = CreateFrame("Frame", "CdGRouteArrow", UIParent)
 R:SetWidth(120); R:SetHeight(96)
+CdG.RouteFrame = R      -- para el reparto de sitios de JaidenUI+
 R:SetPoint("TOP", UIParent, "TOP", 0, -260)
 R:SetMovable(true); R:EnableMouse(true); R:SetClampedToScreen(true)
 R:RegisterForDrag("LeftButton")

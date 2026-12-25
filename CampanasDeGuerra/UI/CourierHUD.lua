@@ -193,3 +193,24 @@ CreateFrame("Frame"):SetScript("OnUpdate", function(_, e)
         Mail.shown = true
     elseif Mail.shown then Mail.shown = nil; hud(); minimap() end
 end)
+
+-- Sitios de las ventanas flotantes: JaidenUI+ los lee y los reparte para que nada se pise.
+-- Cada uno: { id, nombre, ctx = "siempre"|"banda"|"jcj"|"mundo", w, h, marco(), esc(), leer(), poner(pos) }; pos = { punto, relativo, x, y } o nil (de serie)
+do
+	local E = _G.WargamesEstilo or {}; _G.WargamesEstilo = E; E.sitios = E.sitios or {}
+	E.sitios.CampanasDeGuerra = function()
+		if not CdG.db then return {} end
+		local l = {}
+		for _, s in ipairs({ { "captura", "Captura del punto", "hudpos", "CdGCaptureHUD", 310, 84, "TOP", 0, -120 }, { "evento", "Evento de guerra", "evhudpos", "CdGEventHUD", 310, 100, "TOP", 0, -200 },
+			{ "frente", "Estado del frente", "fspos", "CdGFrontStatus", 330, 196, "TOP", 0, -212 }, { "correo", "Correo de guerra", "mailpos", "CdGCourierHUD", 290, 104, "TOP", 0, -210 },
+			{ "ruta", "Flecha de ruta", "routepos", nil, 120, 96, "TOP", 0, -260 }, { "seguimiento", "Seguimiento del frente", "dockpos", "CdGBarDock", 260, 150, "TOPLEFT", 300, -200 } }) do
+			local f = s[4] and _G[s[4]] or CdG.RouteFrame
+			if f then l[#l + 1] = { id = s[1], nombre = s[2], ctx = "jcj", w = s[5], h = s[6], marco = function() return f end, esc = function() return CdG.db.scale or 1 end,
+				leer = function() return CdG.db[s[3]] end, poner = function(p)
+					CdG.db[s[3]] = p
+					f:ClearAllPoints(); if p then f:SetPoint(p[1], UIParent, p[2], p[3], p[4]) else f:SetPoint(s[7], UIParent, s[7], s[8], s[9]) end
+				end } end
+		end
+		return l
+	end
+end
