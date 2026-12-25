@@ -11,6 +11,10 @@ Convierte el mundo abierto en una guerra constante entre la Alianza y la Horda. 
 > [!NOTE]
 > Esta página describe la versión **8.3.0**. Los archivos de este repositorio son todavía de la **5.0.0**, que no tiene todas estas funciones. La nueva se subirá pronto.
 
+<p align="center">
+  <img src="captura.png" alt="Campañas de Guerra en el juego" width="900">
+</p>
+
 ## Funciones
 
 ### Frentes
