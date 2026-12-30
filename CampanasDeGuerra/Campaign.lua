@@ -15,7 +15,7 @@ local CdG = CdG
 local Engine = CreateFrame("Frame", "CdGEngine", UIParent)
 CdG.Engine = Engine
 
-local CHANNEL, PREFIX = "CampanasGuerra", "CdG2"
+local CHANNEL, PREFIX = "ComunidadWargames", "CdG2"      -- canal común (Canal.lua); el prefijo separa lo nuestro
 local TICK = 0.5
 local ENEMY_WINDOW = 10          -- segundos que un enemigo visto cuenta como "cerca"
 local PRESENCE_WINDOW = 7        -- segundos que vale un aviso de presencia de otro jugador
@@ -346,12 +346,12 @@ end
 -- Sincronización
 -- ---------------------------------------------------------------------------
 local queue, lastSend = {}, 0
-local function ChannelId() local id = GetChannelName(CHANNEL); return (id and id > 0) and id or nil end
+local function Canal() return ComunidadWargamesCanal end
+local function ChannelId() return Canal() and Canal():Indice() end
 CdG.SyncChannelId = ChannelId
 
 local function RawSend(payload)
-    local id = ChannelId()
-    if id then SendChatMessage(PREFIX .. " " .. payload, "CHANNEL", nil, id) end
+    if ChannelId() then Canal():Enviar(PREFIX .. " " .. payload) end
     if IsInGuild() then SendAddonMessage(PREFIX, payload, "GUILD") end
     if GetNumRaidMembers() > 0 then SendAddonMessage(PREFIX, payload, "RAID")
     elseif GetNumPartyMembers() > 0 then SendAddonMessage(PREFIX, payload, "PARTY") end
@@ -591,19 +591,15 @@ for _, ev in ipairs({ "CHAT_MSG_CHANNEL_JOIN", "CHAT_MSG_CHANNEL_LEAVE", "CHAT_M
 end
 
 local function JoinSyncChannel()
-    if not db.sync then return end
-    if not ChannelId() then JoinTemporaryChannel(CHANNEL) end
-    for i = 1, NUM_CHAT_WINDOWS do
-        local cf = _G["ChatFrame" .. i]
-        if cf then ChatFrame_RemoveChannel(cf, CHANNEL) end
-    end
+    if not Canal() then return end
+    if db.sync then Canal():Usar("CampanasDeGuerra") else Canal():Soltar("CampanasDeGuerra") end
 end
 CdG.JoinSyncChannel = JoinSyncChannel
 
 function CdG.SetSync(on)
     db.sync = on
-    if on then JoinSyncChannel(); CdG.RequestSync()
-    elseif ChannelId() then LeaveChannelByName(CHANNEL) end
+    JoinSyncChannel()
+    if on then CdG.RequestSync() end
 end
 
 -- ---------------------------------------------------------------------------
